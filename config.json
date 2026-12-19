@@ -1,0 +1,14 @@
+{
+  "lang": "zh",
+  "layout": "full",
+  "glow_bar": true,
+  "glow_style": "aurora",
+  "glow_speed": 0.20,
+  "glow_waves": 1.0,
+  "glow_breath": 0.18,
+  "duration_icon": "◷",
+  "show_git_dirty": true,
+  "show_duration": true,
+  "show_tools": true,
+  "show_tokens": true
+}
