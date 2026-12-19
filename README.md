@@ -2,6 +2,20 @@
 
 **Gemini & Antigravity 风格自定义终端 HUD 状态栏与动态标签页标题**（零外部依赖 · 纯 Python 3 · 跨平台支持 Windows / macOS / Linux，免装 Nerd Font 零方框乱码）。
 
+![agy-hud preview](assets/preview-hero.png)
+
+---
+
+## 效果预览
+
+### 排版模式与光带风格对比（完整 4 行 / 简洁 3 行 / `aurora` & `beam`）
+
+![agy-hud modes and glow styles](assets/preview-modes.png)
+
+### 英文模式与窄屏分屏自适应
+
+![agy-hud english and narrow split](assets/preview-en.png)
+
 ---
 
 ## 核心特性
