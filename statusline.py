@@ -6,7 +6,7 @@ agy-hud: Gemini & Antigravity 风格自定义 HUD 状态栏与终端标签页标
 - "full"（完整模式，默认 4 行）：
   L1: ✦ 4 Neon High [1M] │ Pro │ 自动 │ ◈ workspace │ ⎇ master* │ ◷ 1分13秒 │ ⠼ 思考中... ✶
   L2: 日额度 ███████████░ 91% (↻ 4时33分) │ 周额度 ███▓░░░░░░░░ 30% (↻ 1天19时)
-  L3: 上下文 ███████░░░░░ 58% (237k/1M) │ 令牌: 输入 2.2k · 输出 889 · 缓存 234k
+  L3: 上下文 ███████░░░░░ 58% (237k) │ 令牌: 1.2M (输入 2.2k · 输出 889 · 缓存 234k)
   L4: ✓ Bash ×56 │ ✓ Write ×32 │ ✓ Edit ×26 │ ✓ Read ×15 │ ✓ Web ×4
 - "compact"（简洁模式，3 行）：
   复用完整模式前 3 行，仅隐藏第 4 行工具调用统计。
@@ -809,14 +809,17 @@ def extract_token_breakdown(ctx_obj):
         in_tok = int(cur.get("input_tokens") or 0)
         out_tok = int(cur.get("output_tokens") or 0)
         cache_tok = int(cur.get("cache_read_input_tokens") or 0) + int(cur.get("cache_creation_input_tokens") or 0)
-    if (in_tok + out_tok + cache_tok) <= 0:
-        in_tok = int(ctx_obj.get("total_input_tokens") or 0)
-        out_tok = int(ctx_obj.get("total_output_tokens") or 0)
-        cache_tok = 0
-    total = in_tok + out_tok + cache_tok
-    if total <= 0:
+    ctx_total = in_tok + out_tok + cache_tok
+    sess_in = int(ctx_obj.get("total_input_tokens") or 0)
+    sess_out = int(ctx_obj.get("total_output_tokens") or 0)
+    session_total = sess_in + sess_out
+    if ctx_total <= 0 and session_total > 0:
+        in_tok, out_tok, cache_tok = sess_in, sess_out, 0
+    if session_total < ctx_total:
+        session_total = ctx_total
+    if ctx_total <= 0 and session_total <= 0:
         return None
-    return total, in_tok, out_tok, cache_tok
+    return ctx_total, session_total, in_tok, out_tok, cache_tok
 
 
 def _format_quota_parts(data, model_obj, now_ts, bar_w, show_reset, max_quotas, tr):
@@ -933,29 +936,25 @@ def build_hud(data, now_ts=None, cfg=None, override_stats=None):
     if quota_parts:
         content_lines.append(sep.join(quota_parts))
 
-    # 第 3 行：上下文 ███████░░░░░ 58% (237k/1M) │ 令牌: 输入 2.2k · 输出 889 · 缓存 234k
-    ctx_cap = format_ctx_window_tag(ctx.get("context_window_size")).strip("[]")
+    # 第 3 行：上下文 ███████░░░░░ 58% (237k) │ 令牌: 1.2M (输入 2.2k · 输出 889 · 缓存 234k)
     ctx_detail = ""
-    if show_ctx_detail:
-        if tok is not None and ctx_cap:
-            ctx_detail = f" {fg(C_MUTED)}({format_tokens(tok[0])}/{ctx_cap}){RESET}"
-        elif ctx_cap:
-            ctx_detail = f" {fg(C_MUTED)}({ctx_cap}){RESET}"
+    if show_ctx_detail and tok is not None and tok[0] > 0:
+        ctx_detail = f" {fg(C_MUTED)}({format_tokens(tok[0])}){RESET}"
 
     ctx_bar = render_bar(used_pct / 100.0, bar_w, pick_context_color(used_pct))
     row_ctx = [f"{fg(C_LABEL)}{tr['context']}{RESET} {ctx_bar} {fg(C_TEXT)}{int(round(used_pct))}%{RESET}{ctx_detail}"]
 
     if cfg.get("show_tokens", True) and tok is not None:
-        total, in_tok, out_tok, cache_tok = tok
-        if term_w >= 92:
+        _, session_total, in_tok, out_tok, cache_tok = tok
+        if term_w >= 92 and (in_tok + out_tok + cache_tok) > 0:
             tok_seg = (
-                f"{fg(C_LABEL)}{tr['tokens']}:{RESET} "
-                f"{fg(C_MUTED)}{tr['tok_in']} {format_tokens(in_tok)}{RESET}{dot_sep}"
+                f"{fg(C_LABEL)}{tr['tokens']}:{RESET} {fg(C_TEXT)}{format_tokens(session_total)}{RESET} "
+                f"{fg(C_MUTED)}({tr['tok_in']} {format_tokens(in_tok)}{RESET}{dot_sep}"
                 f"{fg(C_MUTED)}{tr['tok_out']} {format_tokens(out_tok)}{RESET}{dot_sep}"
-                f"{fg(C_MUTED)}{tr['tok_cache']} {format_tokens(cache_tok)}{RESET}"
+                f"{fg(C_MUTED)}{tr['tok_cache']} {format_tokens(cache_tok)}){RESET}"
             )
         else:
-            tok_seg = f"{fg(C_LABEL)}{tr['tokens']}:{RESET} {fg(C_TEXT)}{format_tokens(total)}{RESET}"
+            tok_seg = f"{fg(C_LABEL)}{tr['tokens']}:{RESET} {fg(C_TEXT)}{format_tokens(session_total)}{RESET}"
         row_ctx.append(tok_seg)
 
     content_lines.append(sep.join(row_ctx))
@@ -992,6 +991,8 @@ def run_self_test():
         "agent_state": "idle",
         "terminal_width": 120,
         "context_window": {
+            "total_input_tokens": 1120000,
+            "total_output_tokens": 85000,
             "context_window_size": 1048576,
             "used_percentage": 58.0,
             "current_usage": {
