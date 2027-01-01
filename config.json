@@ -10,5 +10,6 @@
   "show_git_dirty": true,
   "show_duration": true,
   "show_tools": true,
-  "show_tokens": true
+  "show_tokens": true,
+  "auto_title": true
 }

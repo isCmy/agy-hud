@@ -773,6 +773,36 @@ def extract_model_quotas(quota_obj, model_obj, now_ts):
     return buckets[:2]
 
 
+TITLE_PBTXT_RE = re.compile(r'(?:^|\s)title\s*:\s*"((?:[^"\\]|\\.)*)"')
+
+
+def read_annotation_title(conversation_id):
+    """兜底读取 annotations/<conversation_id>.pbtxt 中的自定义会话标题，确保自动命名后标签页即时生效"""
+    if not conversation_id or not isinstance(conversation_id, str):
+        return ""
+    app_dir = os.environ.get("ANTIGRAVITY_APP_DATA_DIR", "").strip()
+    if app_dir:
+        app_dir = os.path.normpath(app_dir)
+    else:
+        app_dir = os.path.join(os.path.expanduser("~"), ".gemini", "antigravity-cli")
+    pbtxt_path = os.path.join(app_dir, "annotations", f"{conversation_id}.pbtxt")
+    if not os.path.isfile(pbtxt_path):
+        return ""
+    try:
+        with open(pbtxt_path, "r", encoding="utf-8", errors="ignore") as f:
+            content = f.read()
+        match = TITLE_PBTXT_RE.search(content)
+        if not match:
+            return ""
+        raw_val = match.group(1)
+        try:
+            return json.loads(f'"{raw_val}"').strip()
+        except Exception:
+            return raw_val.strip()
+    except OSError:
+        return ""
+
+
 def build_title(data):
     """输出单行纯文本终端标签页标题（严禁含 ANSI 转义码）"""
     state = (data.get("agent_state") or "idle").lower()
@@ -788,6 +818,9 @@ def build_title(data):
         prefix = "✦"
 
     title = (data.get("conversation_title") or "").strip()
+    if not title:
+        conv_id = (data.get("conversation_id") or data.get("session_id") or "").strip()
+        title = read_annotation_title(conv_id)
     if not title:
         ws = data.get("workspace") or {}
         cur_dir = ws.get("current_dir") or data.get("cwd") or ""
