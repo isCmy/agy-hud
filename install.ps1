@@ -48,9 +48,9 @@ if (-not $pyCmd) {
 function Invoke-DetectedPython {
     param(
         [string[]]$PyArgs,
-        [string]$StdinCode = $null
+        [string]$StdinCode = ""
     )
-    if ($null -ne $StdinCode) {
+    if (-not [string]::IsNullOrEmpty($StdinCode)) {
         if ($pyCmd.StartsWith("py ")) {
             $StdinCode | & py -3 -X utf8 - @PyArgs
         } else {
